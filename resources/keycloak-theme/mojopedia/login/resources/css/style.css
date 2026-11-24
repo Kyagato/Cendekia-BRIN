@@ -204,7 +204,7 @@ header.login-pf-header::before {
 }
 
 #kc-page-title::after {
-    content: "Digital Mojokerto System\A\ASistem Manajemen Pengetahuan &\ALayanan SSO Terpadu" !important;
+    content: "DIGITAL MANAGEMENT SYSTEM\A\ASistem Manajemen Pengetahuan &\ALayanan SSO Terpadu" !important;
     white-space: pre-line !important;
     font-size: 13px !important;
     font-weight: 600 !important;

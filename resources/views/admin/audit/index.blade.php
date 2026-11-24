@@ -34,7 +34,12 @@
         </label>
         <div class="sm:col-span-2 lg:col-span-5 flex gap-3">
             <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition">Terapkan Filter</button>
-            <a href="{{ route('admin.audit.index') }}" class="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300">Reset</a>
+            <a href="{{ route('admin.audit.index') }}" class="inline-flex items-center gap-2 bg-red-50/50 hover:bg-red-50 dark:bg-red-950/20 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 px-3.5 py-2 rounded-lg text-sm font-semibold transition border border-red-300 dark:border-red-800 shadow-xs">
+                <svg aria-hidden="true" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
+                </svg>
+                <span>Reset</span>
+            </a>
         </div>
         @if($errors->any())<p role="alert" class="sm:col-span-2 lg:col-span-5 text-sm text-red-600">{{ $errors->first() }}</p>@endif
     </form>

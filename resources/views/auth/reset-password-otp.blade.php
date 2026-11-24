@@ -35,7 +35,7 @@
                                     Mojo<span class="text-[#2563eb]">Pedia</span>
                                 </span>
                                 <span class="text-[10px] font-semibold tracking-wider text-[#475569] uppercase">
-                                    Digital Mojokerto System
+                                    DIGITAL MANAGEMENT SYSTEM
                                 </span>
                             </div>
                         </a>
