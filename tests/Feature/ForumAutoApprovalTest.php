@@ -67,3 +67,21 @@ it('requires approval for forum threads created by regular members', function ()
     expect($thread->approved_by)->toBeNull();
     expect($thread->approved_at)->toBeNull();
 });
+
+it('creates API topics with the same moderation and text rules as web topics', function (string $role, string $status) {
+    $author = User::factory()->create(['role' => $role]);
+    \Laravel\Sanctum\Sanctum::actingAs($author);
+
+    $this->postJson('/api/forum/threads', [
+        'category_id' => $this->category->id,
+        'judul' => '<b>Diskusi</b>',
+        'konten' => '<p>Isi forum.</p>',
+    ])->assertCreated()
+        ->assertJsonPath('data.judul', 'Diskusi')
+        ->assertJsonPath('data.konten', 'Isi forum.')
+        ->assertJsonPath('data.status', $status);
+
+    $thread = ForumThread::sole();
+    expect($thread->approved_by)->toBe($status === 'approved' ? $author->id : null)
+        ->and($thread->approved_at !== null)->toBe($status === 'approved');
+})->with([['Moderator', 'approved'], ['Anggota', 'pending']]);

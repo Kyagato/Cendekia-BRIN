@@ -42,30 +42,16 @@ class ForumController extends Controller
     // 2. Simpan Thread
     public function store(Request $request)
     {
-        $request->validate(ForumValidation::threadRules());
-
-        $user   = Auth::user();
-        $isAutoApprove = ForumThread::canAutoApprove($user);
-        $status = $isAutoApprove ? ForumThread::STATUS_APPROVED : ForumThread::STATUS_PENDING;
-
-        $thread = ForumThread::create([
-            'user_id'      => $user->id,
-            'category_id'  => $request->category_id,
-            'judul'        => strip_tags($request->judul),
-            'konten'       => strip_tags($request->konten),
-            'knowledge_id' => $request->knowledge_id,
-            'status'       => $status,
-            'approved_by'  => $status === ForumThread::STATUS_APPROVED ? $user->id : null,
-            'approved_at'  => $status === ForumThread::STATUS_APPROVED ? now() : null,
-        ]);
+        $validated = $request->validate(ForumValidation::threadRules());
+        $thread = ForumThread::createForUser($request->user(), $validated);
 
         \App\Models\AuditLog::record(
             'FORUM_CREATE',
-            "Membuat topik diskusi: '{$thread->judul}' (Status: {$status})",
+            "Membuat topik diskusi: '{$thread->judul}' (Status: {$thread->status})",
             ['thread_id' => $thread->id, 'judul' => $thread->judul, 'category_id' => $thread->category_id]
         );
 
-        $message = $status === ForumThread::STATUS_APPROVED
+        $message = $thread->isApproved()
             ? 'Topik diskusi berhasil dibuat dan langsung tayang.'
             : 'Topik diskusi berhasil dibuat dan menunggu persetujuan moderator.';
 

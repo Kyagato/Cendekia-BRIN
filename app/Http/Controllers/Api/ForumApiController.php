@@ -146,28 +146,14 @@ class ForumApiController extends Controller
     )]
     public function store(Request $request): JsonResponse
     {
-        $user = $request->user();
-
         $validated = $request->validate(ForumValidation::threadRules());
-
-        $isAutoApprove = ForumThread::canAutoApprove($user);
-
-        $thread = ForumThread::create([
-            'user_id' => $user->id,
-            'category_id' => $validated['category_id'],
-            'knowledge_id' => $validated['knowledge_id'] ?? null,
-            'judul' => strip_tags($validated['judul']),
-            'konten' => strip_tags($validated['konten']),
-            'status' => $isAutoApprove ? ForumThread::STATUS_APPROVED : ForumThread::STATUS_PENDING,
-            'approved_at' => $isAutoApprove ? now() : null,
-            'approved_by' => $isAutoApprove ? $user->id : null,
-        ]);
+        $thread = ForumThread::createForUser($request->user(), $validated);
 
         $thread->load(['user', 'category', 'knowledge']);
 
         return response()->json([
             'status' => 'success',
-            'message' => $isAutoApprove ? 'Thread berhasil diterbitkan' : 'Thread telah diajukan dan menunggu persetujuan moderator',
+            'message' => $thread->isApproved() ? 'Thread berhasil diterbitkan' : 'Thread telah diajukan dan menunggu persetujuan moderator',
             'data' => new ForumThreadResource($thread),
         ], 201);
     }

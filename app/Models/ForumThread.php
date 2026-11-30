@@ -41,6 +41,22 @@ class ForumThread extends Model
         return in_array($user->role, self::AUTO_APPROVE_ROLES);
     }
 
+    public static function createForUser(User $author, array $validated): self
+    {
+        $approved = self::canAutoApprove($author);
+
+        return self::create([
+            'user_id' => $author->id,
+            'category_id' => $validated['category_id'],
+            'knowledge_id' => $validated['knowledge_id'] ?? null,
+            'judul' => strip_tags($validated['judul']),
+            'konten' => strip_tags($validated['konten']),
+            'status' => $approved ? self::STATUS_APPROVED : self::STATUS_PENDING,
+            'approved_by' => $approved ? $author->id : null,
+            'approved_at' => $approved ? now() : null,
+        ]);
+    }
+
     public function isApproved(): bool
     {
         return $this->status === self::STATUS_APPROVED;
