@@ -1,8 +1,13 @@
-# Catatan rencana Audit Log
+# Retensi dan pencarian Audit Log
 
-## Batas tampilan awal
+MojoPedia menampilkan catatan yang dibuat dalam **30 hari terakhir**, dihitung mundur dari waktu pencarian. Aplikasi menghapus catatan yang lebih lama dari 30 hari saat pembersihan berjalan.
 
-- Rencana: tampilkan aktivitas 30 hari terakhir secara bawaan.
-- Sediakan pilihan 7 hari, 30 hari, dan rentang tanggal khusus agar admin dapat mencari riwayat lain.
-- Batas ini hanya untuk tampilan awal. Catatan lama tetap tersimpan dan dapat dicari; belum ada keputusan untuk penghapusan otomatis atau masa penyimpanan tertentu.
-- Status: belum diimplementasikan. Tentukan masa penyimpanan dan kebutuhan arsip bersama pengelola sebelum menerapkan penghapusan apa pun.
+## Mencari aktivitas
+
+Buka menu **Audit Log** pada dashboard Super Admin, Admin Pusat, atau Admin. Gunakan **Dari tanggal** dan **Sampai tanggal** untuk mempersempit pencarian dalam masa retensi. Filter tanggal dan waktu yang ditampilkan menggunakan WIB.
+
+Hasil dapat disaring menurut jenis aktivitas, nama atau email pelaku, serta hasil aktivitas. Tombol **Reset** menghapus filter dan menampilkan kembali riwayat 30 hari terakhir.
+
+## Pembersihan otomatis
+
+Scheduler Laravel menjadwalkan pembersihan Audit Log setiap hari melalui perintah `model:prune`. Jadwal harian ini berjalan jika scheduler aktif di server. Aplikasi juga membersihkan catatan kedaluwarsa ketika halaman Audit Log dibuka. Saat mencatat aktivitas baru, aplikasi memeriksa apakah pembersihan perlu dijalankan, dengan jeda enam jam yang diatur melalui cache.
