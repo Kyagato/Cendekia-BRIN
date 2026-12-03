@@ -26,7 +26,13 @@ Audit Log tersedia sebagai menu tersendiri pada dashboard Super Admin, Admin Pus
 1. Instal dependensi: `composer install` dan `npm install`.
 2. Salin `.env.example` menjadi `.env`, lalu sesuaikan `APP_URL` dan konfigurasi database. Jika menggunakan SQLite, siapkan file database sesuai konfigurasi. Jangan menyalin atau membagikan secret dari lingkungan lain.
 3. Buat kunci aplikasi dengan `php artisan key:generate`, lalu jalankan `php artisan migrate`.
-4. Untuk SSO dan manajemen pengguna, tambahkan dan sesuaikan `KEYCLOAK_BASE_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, dan `KEYCLOAK_CLIENT_SECRET` di `.env`. Variabel ini tidak tersedia pada `.env.example` saat ini. Ikuti panduan Keycloak di bawah untuk pengaturan service account dan role.
+4. Untuk SSO dan manajemen pengguna, tambahkan `KEYCLOAK_BASE_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`, dan `KEYCLOAK_REDIRECT_URI` ke `.env`. Jika MojoPedia dibuka di `http://localhost:8000`, gunakan:
+
+   ```dotenv
+   KEYCLOAK_REDIRECT_URI=http://localhost:8000/auth/keycloak/callback
+   ```
+
+   Pada client Keycloak yang dipilih melalui `KEYCLOAK_CLIENT_ID`, tambahkan URL callback yang sama ke **Valid redirect URIs**. Jika alamat MojoPedia berbeda, sesuaikan protokol, host, dan port pada kedua pengaturan. Ikuti panduan Keycloak di bawah untuk pengaturan service account dan role.
 5. Jalankan server dengan `php artisan serve` dan, di terminal lain, `npm run dev`. Untuk membangun aset gunakan `npm run build`.
 
 Untuk lingkungan produksi, sesuaikan konfigurasi keamanan, penyimpanan file, database, HTTPS, dan Keycloak dengan server tujuan. Jangan menjalankan migrasi atau prosedur pemindahan file lama tanpa memastikan backup dan target database.
