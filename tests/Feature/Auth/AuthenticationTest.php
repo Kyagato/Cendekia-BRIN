@@ -100,5 +100,36 @@ test('keycloak callback maps analis role correctly to Analisis Pengetahuan', fun
     expect($user->role)->toBe(User::ROLE_ANALIS);
 });
 
+test('keycloak callback retries sso redirect on first invalid state exception', function () {
+    $provider = Mockery::mock(\Laravel\Socialite\Two\AbstractProvider::class);
+    $provider->shouldReceive('user')->andThrow(new \Laravel\Socialite\Two\InvalidStateException());
+
+    \Laravel\Socialite\Facades\Socialite::shouldReceive('driver')->with('keycloak')->andReturn($provider);
+
+    $response = $this->get('/auth/keycloak/callback?code=mock_code');
+
+    $response->assertRedirect(route('keycloak.redirect'));
+    $response->assertCookie('kc_state_retry', '1');
+});
+
+test('keycloak callback shows friendly expired session page if invalid state persists after retry', function () {
+    $provider = Mockery::mock(\Laravel\Socialite\Two\AbstractProvider::class);
+    $provider->shouldReceive('user')->andThrow(new \Laravel\Socialite\Two\InvalidStateException());
+
+    \Laravel\Socialite\Facades\Socialite::shouldReceive('driver')->with('keycloak')->andReturn($provider);
+
+    $response = $this->withCookie('kc_state_retry', '1')
+        ->get('/auth/keycloak/callback?code=mock_code');
+
+    $response->assertStatus(400);
+    $response->assertSee('Sesi Login Berakhir');
+});
+
+test('keycloak callback without oauth params redirects safely to login', function () {
+    $response = $this->get('/auth/keycloak/callback');
+
+    $response->assertRedirect(route('login'));
+});
+
 
 

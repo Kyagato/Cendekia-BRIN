@@ -5,19 +5,63 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
 use Inertia\Inertia;
 use Exception;
 
 class KeycloakController extends Controller
 {
     /**
+     * Pastikan host/port request sama dengan KEYCLOAK_REDIRECT_URI agar cookie session OAuth terbaca saat callback.
+     */
+    private function ensureCanonicalCallbackOrigin()
+    {
+        if (app()->runningUnitTests()) {
+            return null;
+        }
+
+        $redirectUri = config('services.keycloak.redirect');
+        if (empty($redirectUri)) {
+            return null;
+        }
+
+        $parsed = parse_url($redirectUri);
+        if (empty($parsed['scheme']) || empty($parsed['host'])) {
+            return null;
+        }
+
+        $expectedHost = $parsed['host'];
+        $expectedPort = $parsed['port'] ?? ($parsed['scheme'] === 'https' ? 443 : 80);
+        $currentHost = request()->getHost();
+        $currentPort = request()->getPort();
+
+        if (strcasecmp($currentHost, $expectedHost) === 0 && (int) $currentPort === (int) $expectedPort) {
+            return null;
+        }
+
+        $portSuffix = isset($parsed['port']) ? ':' . $parsed['port'] : '';
+        $targetUrl = $parsed['scheme'] . '://' . $expectedHost . $portSuffix . request()->getRequestUri();
+
+        if (request()->header('X-Inertia') || request()->wantsJson()) {
+            return Inertia::location($targetUrl);
+        }
+
+        return redirect()->away($targetUrl);
+    }
+
+    /**
      * Redirect user ke halaman login Keycloak SSO.
      */
     public function redirect()
     {
+        if ($canonicalRedirect = $this->ensureCanonicalCallbackOrigin()) {
+            return $canonicalRedirect;
+        }
+
         // Bersihkan sesi lokal lama jika masih ada sebelum diarahkan ke Keycloak
         if (Auth::check()) {
             Auth::logout();
@@ -76,6 +120,10 @@ KEYCLOAK_REDIRECT_URI=http://localhost:8000/auth/keycloak/callback</pre>
      */
     public function register()
     {
+        if ($canonicalRedirect = $this->ensureCanonicalCallbackOrigin()) {
+            return $canonicalRedirect;
+        }
+
         $baseUrl = config('services.keycloak.base_url');
         $clientId = config('services.keycloak.client_id');
 
@@ -127,6 +175,11 @@ KEYCLOAK_REDIRECT_URI=http://localhost:8000/auth/keycloak/callback</pre>
      */
     public function callback()
     {
+        // Jika callback diakses langsung tanpa parameter OAuth (misal bookmark/back)
+        if (!request()->has('code') && !request()->has('error')) {
+            return Auth::check() ? redirect('/') : redirect()->route('login');
+        }
+
         try {
             $keycloakUser = Socialite::driver('keycloak')->user();
 
@@ -242,8 +295,36 @@ KEYCLOAK_REDIRECT_URI=http://localhost:8000/auth/keycloak/callback</pre>
 
             Auth::login($user, true);
             request()->session()->regenerate();
+            Cookie::queue(Cookie::forget('kc_state_retry'));
 
             return redirect('/');
+        } catch (InvalidStateException $e) {
+            if (Auth::check()) {
+                return redirect('/');
+            }
+
+            if (!request()->cookie('kc_state_retry')) {
+                \Illuminate\Support\Facades\Log::warning('Keycloak Callback InvalidStateException: mengulang proses login SSO.');
+                Cookie::queue('kc_state_retry', '1', 1);
+
+                return redirect()->route('keycloak.redirect');
+            }
+
+            Cookie::queue(Cookie::forget('kc_state_retry'));
+            \Illuminate\Support\Facades\Log::error('Keycloak Callback Error: Laravel\Socialite\Two\InvalidStateException - Sesi cookie tidak tersimpan setelah percobaan ulang.');
+
+            return response()->make('
+                <div style="font-family: system-ui, -apple-system, sans-serif; padding: 50px 20px; text-align: center; max-width: 600px; margin: 0 auto;">
+                    <div style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 24px; border-radius: 12px;">
+                        <h2 style="margin-top: 0; font-size: 20px;">Sesi Login Berakhir</h2>
+                        <p style="font-size: 14px; line-height: 1.6;">Sesi validasi keamanan login tidak ditemukan atau telah kadaluarsa. Pastikan cookie browser aktif lalu coba masuk kembali.</p>
+                        <div style="margin-top: 16px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                            <a href="' . e(route('keycloak.redirect')) . '" style="display: inline-block; padding: 8px 16px; background: #2563eb; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 600;">Coba Login Lagi</a>
+                            <a href="/" style="display: inline-block; padding: 8px 16px; background: #e2e8f0; color: #1e293b; text-decoration: none; border-radius: 6px;">Kembali ke Beranda</a>
+                        </div>
+                    </div>
+                </div>
+            ', 400);
         } catch (Exception $e) {
             // Jika user sebenarnya sudah berhasil login
             if (Auth::check()) {
@@ -252,7 +333,7 @@ KEYCLOAK_REDIRECT_URI=http://localhost:8000/auth/keycloak/callback</pre>
 
             $errorMessage = $e->getMessage();
             if (empty($errorMessage)) {
-                $errorMessage = 'Sesi validasi telah selesai atau halaman dimuat ulang. Anda sudah terautentikasi.';
+                $errorMessage = 'Sesi autentikasi Keycloak tidak valid atau telah berakhir. Silakan coba masuk kembali.';
             }
 
             \Illuminate\Support\Facades\Log::error('Keycloak Callback Error: ' . get_class($e) . ' - ' . $errorMessage);
@@ -262,7 +343,10 @@ KEYCLOAK_REDIRECT_URI=http://localhost:8000/auth/keycloak/callback</pre>
                     <div style="background: #fff1f2; border: 1px solid #fda4af; color: #9f1239; padding: 24px; border-radius: 12px;">
                         <h2 style="margin-top: 0; font-size: 20px;">Gagal Autentikasi Keycloak</h2>
                         <p style="font-size: 14px; line-height: 1.6;">' . e($errorMessage) . '</p>
-                        <a href="/" style="display: inline-block; margin-top: 12px; padding: 8px 16px; background: #e11d48; color: #fff; text-decoration: none; border-radius: 6px;">Kembali ke Beranda</a>
+                        <div style="margin-top: 16px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                            <a href="' . e(route('keycloak.redirect')) . '" style="display: inline-block; padding: 8px 16px; background: #2563eb; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 600;">Coba Login Lagi</a>
+                            <a href="/" style="display: inline-block; padding: 8px 16px; background: #e11d48; color: #fff; text-decoration: none; border-radius: 6px;">Kembali ke Beranda</a>
+                        </div>
                     </div>
                 </div>
             ', 500);
